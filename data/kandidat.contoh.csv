@@ -1,0 +1,4 @@
+supplier,produk,harga_modal,harga_jual,rating,terjual,izinkan_dropship,sumber_url,tanggal_cek
+Supplier A (ILUSTRASI),Tumbler 500 ml,45000,79000,4.8,1200,ya,https://example.com/a,2026-12-25
+Supplier B (ILUSTRASI),Pouch kabel,15000,35000,4.6,800,ya,https://example.com/b,2026-12-25
+Supplier C (ILUSTRASI),Ransel,180000,249000,4.9,300,ya,https://example.com/c,2026-12-25
