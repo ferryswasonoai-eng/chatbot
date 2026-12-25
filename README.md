@@ -1,40 +1,44 @@
 # ChatbotBSI
 
-Agen chat toko retail untuk Shopee dan TikTok Shop: jawab natural, cek stok, arahkan closing, tangani komplain, serahkan ke admin.
+Chat toko retail untuk Shopee dan TikTok Shop, tanpa token API berbayar.
 
-**Status: prototipe.** Katalog, stok, pesanan, dan tiket adalah data ilustrasi di memori. Belum tersambung ke Shopee/TikTok.
+**Status: mockup.** Katalog, stok, pesanan, tiket, dan kandidat supplier adalah data ilustrasi. Belum tersambung ke marketplace.
 
-## Alur
+## Dua mode
 
-    pesan pembeli -> guard (eskalasi, masking PII) -> agen Claude -> tool -> marketplace -> balasan
+| Mode | Dipakai untuk | Biaya |
+|---|---|---|
+| Auto-reply berbasis aturan (`bot.py`) | Membalas pembeli: stok, closing, komplain, handoff | Tanpa LLM |
+| Claude Pro lewat Claude Code (`.mcp.json`, `/draf-balasan`) | Draf balasan yang Anda tinjau sendiri, riset supplier | Kuota langganan Pro |
+
+Langganan Pro tidak dipakai untuk auto-reply ke pembeli: [Consumer Terms](https://www.anthropic.com/legal/consumer-terms) membatasi akses otomatis tanpa API key, dan [dokumentasi Claude Code](https://code.claude.com/docs/en/legal-and-compliance) mengarahkan produk/layanan ke API key.
 
 ## Jalankan
 
     python3 -m venv .venv && . .venv/bin/activate
     pip install -r requirements.txt
     pytest -q
-    ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
-    python -m chatbotbsi.cli shopee      # atau tiktok
-    python -m chatbotbsi.mcp_server      # tool toko sebagai server MCP (stdio)
+    python -m chatbotbsi.web                 # mockup di http://127.0.0.1:8000
+    python -m chatbotbsi.cli tiktok          # versi terminal
+    python -m chatbotbsi.reseller data/kandidat.contoh.csv 10   # 10 = biaya platform (%), ilustrasi
 
-## Framework percakapan manusiawi
+Claude Code: jalankan `claude` dari folder ini (venv aktif), login dengan akun Pro, setujui server `chatbotbsi`, lalu `/draf-balasan <chat pembeli>`. Jika `ANTHROPIC_API_KEY` terpasang di komputer, hapus dulu agar tidak tertagih sebagai API.
 
-| Tahap | Perilaku | Di mana |
-|---|---|---|
-| Sapa dan pahami | Akui maksud pembeli, satu pertanyaan per balasan | `prompts/system.md` |
-| Fakta | Harga/stok/pesanan hanya dari tool | `chatbotbsi/tools.py` |
-| Closing | Kebutuhan, rekomendasi, keberatan, ajak checkout; tanpa urgensi palsu | `prompts/system.md` |
-| Komplain | Maaf, gali, tiket, tanpa janji refund | `prompts/system.md` |
-| Eskalasi | Hukum, keselamatan, penipuan, minta manusia: langsung ke admin | `chatbotbsi/guard.py` |
-| Jujur | Mengaku asisten virtual jika ditanya | `prompts/system.md` |
+## Alur reseller/dropship
 
-`prompts/system.md` dan daftar tool disalin ke agen saat pertama dibuat. Setelah mengubahnya, hapus `.chatbotbsi.json` agar dibuat agen baru.
+1. Kumpulkan kandidat ke CSV (format `data/kandidat.contoh.csv`) dengan tautan sumber dan tanggal cek.
+2. Konfirmasi izin reseller/dropship dari supplier.
+3. Jalankan `reseller.py`: harga jual di bawah Rp100.000, margin positif, maksimal 20 teratas (rating, terjual, margin).
+4. Cek aturan sebelum listing:
+   - Panduan Tokopedia melarang pola dropship tertentu ([Seller Center](https://seller-id.tokopedia.com/university/essay?knowledge_id=1597328277702417)).
+   - Permendag 19/2026 dilaporkan mewajibkan NIB bagi penjual di marketplace ([Bisnis.com](https://ekonomi.bisnis.com/read/20260608/12/1979274/permendag-e-commerce-baru-terbit-ini-kewajiban-shopee-tiktok-shop-cs)).
 
-## Menuju produksi
+Kandidat platform yang perlu diverifikasi (bukan peringkat): [Evermos](https://evermos.com), [DropshipAja](https://dropshipaja.com) (print-on-demand), Jakmall.
 
-1. Daftar aplikasi di [Shopee Open Platform](https://open.shopee.com) dan [TikTok Shop Partner Center](https://partner.tiktokshop.com); ajukan izin produk, order, dan chat/Customer Service.
-2. Ganti `MockMarketplace` dengan adapter API resmi (method sama).
-3. Buat penerima webhook pesan masuk: verifikasi signature, deduplikasi ID pesan, satu `Conversation` per percakapan, proses berurutan.
-4. Simpan tiket, ID session, status handoff, dan daftar tool yang sudah dijalankan di database.
-5. Tetapkan dasar pemrosesan, retensi, dan penghapusan data pembeli sesuai [UU 27/2022](https://peraturan.bpk.go.id/Details/229798/uu-no-27-tahun-2022). Riwayat session tersimpan di Anthropic sampai dihapus.
-6. Uji percakapan nyata (anonim) sebelum auto-reply dinyalakan penuh.
+## Tahap berikutnya: API marketplace
+
+1. Daftar di [Shopee Open Platform](https://open.shopee.com) dan [TikTok Shop Partner Center](https://partner.tiktokshop.com/docv2/page/tts-developer-guide); ajukan izin produk, order, chat.
+2. Pastikan biaya dan syarat di halaman resmi tersebut.
+3. Ganti `MockMarketplace` dengan adapter API resmi (method sama).
+4. Terima webhook pesan: verifikasi signature, deduplikasi, simpan percakapan dan tiket di database, kirim notifikasi ke admin.
+5. Atur retensi data pembeli sesuai [UU 27/2022](https://peraturan.bpk.go.id/Details/229798/uu-no-27-tahun-2022).

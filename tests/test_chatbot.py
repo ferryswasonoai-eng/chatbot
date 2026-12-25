@@ -1,8 +1,8 @@
 import asyncio
 import json
-from types import SimpleNamespace as NS
 
-from chatbotbsi import agent, guard, tools
+from chatbotbsi import guard, reseller, tools
+from chatbotbsi.bot import Conversation
 from chatbotbsi.marketplace import MockMarketplace
 
 
@@ -32,59 +32,42 @@ def test_mask_pii():
     assert "SP-1001" in out
 
 
-def test_escalation_skips_model():
+def chat(channel="shopee"):
     market = MockMarketplace()
-    chat = agent.Conversation(None, market, "shopee", "buyer-1")
-    assert "TKT-0001" in chat.reply("Saya mau lapor polisi")
-    assert chat.reply("halo") is None
-    assert len(market.tickets) == 1
-    assert guard.escalation_reason("tumblernya ada stok?") is None
+    return Conversation(market, channel, "buyer-1"), market
 
 
-class FakeSessions:
-    """Meniru satu giliran: agent memanggil check_stock, lalu menjawab."""
-
-    def __init__(self):
-        self.sent = []
-        self.events = self
-
-    def create(self, **kwargs):
-        return NS(id="sesn_1")
-
-    def list(self, session_id):
-        return []
-
-    def send(self, session_id, events):
-        self.sent.extend(events)
-
-    def stream(self, session_id):
-        events = [
-            NS(id="e1", type="agent.custom_tool_use", name="check_stock",
-               input={"sku": "BSI-TB-500"}, evaluated_permission="allow"),
-            NS(id="e2", type="session.status_idle", stop_reason=NS(type="requires_action")),
-            NS(id="e3", type="agent.message",
-               content=[NS(type="text", text="Ready, Kak.")]),
-            NS(id="e4", type="session.status_idle", stop_reason=NS(type="end_turn")),
-        ]
-
-        class Stream:
-            def __enter__(self):
-                return iter(events)
-
-            def __exit__(self, *exc):
-                return False
-
-        return Stream()
+def test_stock_and_closing():
+    c, _ = chat()
+    assert "Ready Kak, Tumbler BSI 500 ml Rp89.000" in c.reply("tumbler 500 ready?")
+    assert "checkout" in c.reply("mau dong")
+    assert "kosong" in c.reply("kalau tumbler 750?")
+    assert "Sisa 3" in chat("tiktok")[0].reply("tumbler 500 ada?")
 
 
-def test_agent_loop_runs_tool(monkeypatch):
-    monkeypatch.setattr(agent, "setup", lambda c: {"agent_id": "a", "environment_id": "e"})
-    sessions = FakeSessions()
-    client = NS(beta=NS(sessions=sessions))
-    chat = agent.Conversation(client, MockMarketplace(), "shopee", "buyer-1")
-    assert chat.reply("tumbler 500 ada?") == "Ready, Kak."
-    result = [e for e in sessions.sent if e["type"] == "user.custom_tool_result"]
-    assert json.loads(result[0]["content"][0]["text"])["stock"] == 12
+def test_complaint_creates_one_ticket():
+    c, market = chat()
+    assert "nomor pesanan" in c.reply("barang saya pecah")
+    assert "TKT-0001" in c.reply("SP-1001")
+    assert market.tickets[0]["category"] == "barang_rusak"
+    assert c.reply("halo") is None
+
+
+def test_escalation_and_unknown_go_to_human():
+    c, market = chat()
+    assert "TKT-0001" in c.reply("saya mau lapor polisi")
+    assert "TKT-0001" in chat()[0].reply("bisa kirim faktur pajak?")
+    assert "asisten virtual" in chat()[0].reply("ini bot ya?")
+
+
+def test_reseller_filters_and_ranks():
+    rows = reseller.load("data/kandidat.contoh.csv")
+    ranked, rejected = reseller.rank(rows, 10)
+    assert [r["produk"] for r in ranked] == ["Tumbler 500 ml", "Pouch kabel"]
+    assert ranked[0]["margin"] == 79000 - 45000 - 7900
+    assert rejected[0][0] == "Ransel"
+    rows[0]["sumber_url"] = ""
+    assert len(reseller.rank(rows, 10)[0]) == 1
 
 
 def test_mcp_server_lists_tools():
