@@ -17,6 +17,7 @@ class MockMarketplace:
             "BSI-TB-750": {"name": "Tumbler BSI 750 ml", "price": 109000,
                            "stock": {"shopee": 0, "tiktok": 7}},
             "BSI-BP-01": {"name": "Ransel Laptop BSI", "price": 249000,
+                          "supplier": "Supplier A (ilustrasi)",
                           "stock": {"shopee": 5, "tiktok": 0}},
         }
         self.orders = {

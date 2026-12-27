@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bringsmilesin Seller</title>
+<style>
+  body{margin:0;font:14px/1.45 system-ui,sans-serif;background:#eef1f5;color:#17202a}
+  header{padding:14px 20px;background:#14365c;color:#fff}header h1{margin:0;font-size:20px}
+  main{padding:16px 20px;display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(640px,100%),1fr))}
+  section{background:#fff;border-radius:10px;padding:14px;overflow:auto}h2{margin:0 0 8px;font-size:15px}
+  table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:5px 6px;border-bottom:1px solid #e3e8ef;white-space:nowrap}
+  td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+  .ok{color:#17663a;font-weight:600}
+  @media(max-width:480px){main{grid-template-columns:1fr;padding:10px}}
+</style>
+</head>
+<body>
+<header><h1>Bringsmilesin Seller</h1>DATA ILUSTRASI. Penjualan per bulan adalah estimasi dari snapshot 19-26 Desember 2026.</header>
+<main>
+  <section><h2>Top 25 produk di bawah Rp50.000</h2><table id="products"></table></section>
+  <div style="display:grid;gap:16px;align-content:start">
+    <section><h2>Peringkat seller</h2><table id="sellers"></table></section>
+    <section><h2>Cek stok ke supplier</h2><table id="relay"></table><p id="draft" aria-live="polite"></p></section>
+  </div>
+</main>
+<script>
+const $ = s => document.querySelector(s);
+const num = v => v.toLocaleString("id-ID");
+function table(el, heads, rows) {
+  const row = (cells, tag) => {
+    const tr = document.createElement("tr");
+    cells.forEach(c => {
+      const td = document.createElement(tag);
+      if (c instanceof Node) td.append(c); else td.textContent = typeof c === "number" ? num(c) : c;
+      if (typeof c === "number") td.className = "n";
+      tr.append(td);
+    });
+    return tr;
+  };
+  $(el).replaceChildren(row(heads, "th"), ...rows.map(r => row(r, "td")));
+}
+async function answer(id, ada) {
+  const r = await fetch("/supplier", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({id, ada})});
+  if (r.ok) $("#draft").textContent = "Draf balasan pembeli: " + (await r.json()).reply;
+  load();
+}
+async function load() {
+  const d = await (await fetch("/api/dashboard")).json();
+  table("#products", ["#", "Produk", "Seller", "Channel", "Harga (Rp)", "Est./bulan", "Rating"],
+    d.products.map((p, i) => [i + 1, p.produk, p.seller, p.channel, p.harga, p.per_bulan, String(p.rating)]));
+  table("#sellers", ["Seller", "Channel", "SKU", "Est./bulan", "Rating", "Status"],
+    d.sellers.map(s => [s.seller, s.channel, s.produk, s.per_bulan, String(s.rating), s.rekomendasi ? "Rekomendasi" : "Pantau"]));
+  table("#relay", ["ID", "Supplier", "Produk", "Status"], d.relay.map(q => {
+    let status = q.status;
+    if (status === "menunggu") {
+      status = document.createElement("span");
+      [["Ada", true], ["Habis", false]].forEach(([label, ada]) => {
+        const b = document.createElement("button");
+        b.textContent = label; b.onclick = () => answer(q.id, ada); status.append(b);
+      });
+    }
+    return [q.id, q.supplier, q.produk, status];
+  }));
+}
+load();
+setInterval(load, 5000);
+</script>
+</body>
+</html>

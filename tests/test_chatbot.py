@@ -1,7 +1,10 @@
 import asyncio
 import json
 
-from chatbotbsi import guard, reseller, tools
+import pytest
+
+from chatbotbsi import aggregator, guard, reseller, tools
+from chatbotbsi.relay import Relay
 from chatbotbsi.bot import Conversation
 from chatbotbsi.marketplace import MockMarketplace
 
@@ -74,3 +77,30 @@ def test_mcp_server_lists_tools():
     from chatbotbsi.mcp_server import server
     names = {t.name for t in asyncio.run(server.list_tools())}
     assert {"check_stock", "get_order"} <= names
+
+
+def test_ranking_under_50k():
+    items = aggregator.monthly_estimates(aggregator.load())
+    top = aggregator.top_products(items)
+    assert len(top) == 25 and all(i["harga"] < 50_000 for i in top)
+    assert [i["per_bulan"] for i in top] == sorted((i["per_bulan"] for i in top), reverse=True)
+
+
+def test_estimate_needs_two_snapshots():
+    row = {"tanggal": "2026-12-19", "channel": "shopee", "seller": "s", "produk": "p",
+           "harga": "1000", "terjual_kumulatif": "10", "rating": "4.9"}
+    assert aggregator.monthly_estimates([row]) == []
+    later = {**row, "tanggal": "2026-12-26", "terjual_kumulatif": "80"}
+    assert aggregator.monthly_estimates([row, later])[0]["per_bulan"] == 300
+
+
+def test_relay_forwards_without_buyer_data():
+    relay = Relay()
+    c = Conversation(MockMarketplace(), "shopee", "buyer-1", relay)
+    assert "gudang" in c.reply("ransel ready? wa 081234567890")
+    c.reply("ransel ada?")
+    assert len(relay.requests) == 1
+    assert "0812" not in relay.requests["CEK-0001"]["pesan"]
+    assert "tersedia" in relay.answer("CEK-0001", True)
+    with pytest.raises(ValueError):
+        relay.answer("CEK-0001", False)

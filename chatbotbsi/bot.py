@@ -20,7 +20,8 @@ def rupiah(value):
 
 
 class Conversation:
-    def __init__(self, market, channel, buyer_id):
+    def __init__(self, market, channel, buyer_id, relay=None):
+        self.relay = relay
         self.market, self.channel, self.buyer_id = market, channel, buyer_id
         self.handed_off = False
         self.complaint = False
@@ -84,6 +85,11 @@ class Conversation:
             return f"Yang ready ada {names}, Kak. Mau yang mana?"
         item = ready[0]
         self.last_sku = item["sku"]
+        supplier = self.market.products[item["sku"]].get("supplier")
+        if supplier and self.relay:
+            self.relay.ask(supplier, item["sku"], item["name"], self.channel)
+            return (f"{item['name']} {rupiah(item['price'])}, Kak. "
+                    "Saya pastikan dulu stoknya ke gudang ya.")
         low_stock = f" Sisa {item['stock']} ya." if item["stock"] <= 3 else ""
         return (f"Ready Kak, {item['name']} {rupiah(item['price'])}.{low_stock} "
                 "Mau sekalian checkout?")

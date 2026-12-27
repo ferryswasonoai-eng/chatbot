@@ -42,3 +42,7 @@ Kandidat platform yang perlu diverifikasi (bukan peringkat): [Evermos](https://e
 3. Ganti `MockMarketplace` dengan adapter API resmi (method sama).
 4. Terima webhook pesan: verifikasi signature, deduplikasi, simpan percakapan dan tiket di database, kirim notifikasi ke admin.
 5. Atur retensi data pembeli sesuai [UU 27/2022](https://peraturan.bpk.go.id/Details/229798/uu-no-27-tahun-2022).
+
+## Bringsmilesin Seller
+
+Proposal: [docs/proposal-bringsmilesin.md](docs/proposal-bringsmilesin.md). Dashboard ilustrasi: jalankan `python -m chatbotbsi.web`, buka http://127.0.0.1:8000/dashboard.
